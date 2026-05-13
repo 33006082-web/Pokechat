@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pokemon TCG Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0a1a;
+    --surface: #130e24;
+    --surface2: #1c1535;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --grad: linear-gradient(135deg, #e040c8, #8b2be2, #2b3de4);
+    --grad-h: linear-gradient(135deg, #ea60d2, #a050ee, #4a5df0);
+    --text: #f0eeff;
+    --muted: #8070a8;
+    --user-bg: rgba(43,61,228,0.15);
+    --user-border: rgba(43,61,228,0.38);
+    --success: #22c55e;
+    --red: #ef4444;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --radius: 14px;
+    --radius-sm: 9px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(139,43,226,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(43,61,228,0.04) 1px, transparent 1px);
+    background-size: 44px 44px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .orb { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; filter: blur(90px); opacity: 0.15; }
+  .orb1 { width: 420px; height: 420px; background: #e040c8; top: -160px; left: -100px; }
+  .orb2 { width: 360px; height: 360px; background: #2b3de4; top: -120px; right: -80px; }
+  .orb3 { width: 300px; height: 300px; background: #8b2be2; bottom: 80px; left: 50%; transform: translateX(-50%); }
+
+  #wrapper { position: relative; z-index: 1; width: 100%; max-width: 820px; min-height: 100vh; display: flex; flex-direction: column; padding: 0 16px 32px; }
+
+  header { padding: 26px 0 18px; display: flex; align-items: center; gap: 14px; border-bottom: 0.5px solid var(--border2); margin-bottom: 22px; }
+  .logo { width: 48px; height: 48px; background: var(--grad); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; box-shadow: 0 0 28px rgba(139,43,226,0.45); flex-shrink: 0; }
+  .header-text h1 { font-family: var(--mono); font-size: 15px; font-weight: 700; background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .header-text p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .live-badge { margin-left: auto; display: flex; align-items: center; gap: 5px; font-size: 10px; font-family: var(--mono); color: var(--success); background: rgba(34,197,94,0.08); border: 0.5px solid rgba(34,197,94,0.22); padding: 4px 10px; border-radius: 20px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; margin-bottom: 20px; background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 4px; }
+  .tab { flex: 1; padding: 9px; border: none; background: transparent; color: var(--muted); font-family: var(--mono); font-size: 11px; cursor: pointer; border-radius: 10px; transition: all 0.15s; text-align: center; }
+  .tab:hover { color: var(--text); background: var(--surface2); }
+  .tab.active { background: var(--grad); color: white; font-weight: 700; }
+
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* SECTION LABEL */
+  .section-label { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+
+  /* META STRIP */
+  #meta-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 8px; margin-bottom: 22px; }
+  .meta-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius-sm); padding: 10px 13px; cursor: pointer; transition: all 0.15s; position: relative; overflow: hidden; }
+  .meta-card::after { content: ''; position: absolute; inset: 0; background: var(--grad); opacity: 0; transition: opacity 0.15s; }
+  .meta-card:hover::after { opacity: 0.07; }
+  .meta-card:hover { border-color: rgba(139,43,226,0.5); transform: translateY(-1px); }
+  .mc-name { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 3px; position: relative; z-index: 1; }
+  .mc-pct { font-family: var(--mono); font-size: 11px; color: #c090f0; margin-bottom: 6px; position: relative; z-index: 1; }
+  .mc-bar { height: 2px; background: var(--border2); border-radius: 2px; overflow: hidden; position: relative; z-index: 1; }
+  .mc-fill { height: 100%; background: var(--grad); border-radius: 2px; }
+
+  /* CARD SEARCH */
+  #search-box { background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; display: flex; gap: 8px; align-items: center; }
+  .search-label { font-family: var(--mono); font-size: 10px; color: var(--muted); white-space: nowrap; }
+  #card-q { flex: 1; background: var(--bg); border: 0.5px solid var(--border2); border-radius: 20px; padding: 7px 14px; font-family: var(--mono); font-size: 12px; color: var(--text); outline: none; transition: border-color 0.2s; }
+  #card-q:focus { border-color: #8b2be2; }
+  #card-q::placeholder { color: var(--muted); }
+  .s-btn { padding: 7px 16px; background: var(--grad); border: none; border-radius: 20px; color: white; font-family: var(--mono); font-size: 11px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .s-btn:hover { background: var(--grad-h); transform: translateY(-1px); }
+
+  #card-results { display: none; flex-wrap: wrap; gap: 10px; padding: 14px 16px 10px; background: var(--surface); border: 0.5px solid var(--border2); border-radius: var(--radius); margin-bottom: 16px; }
+  #card-results.show { display: flex; }
+  #cr-label { width: 100%; font-family: var(--mono); font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  #cr-close { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; }
+  #cr-close:hover { color: var(--text); }
+  .card-thumb { display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; transition: transform 0.15s; }
+  .card-thumb:hover { transform: translateY(-4px); }
+  .card-thumb img { width: 68px; border-radius: 6px; border: 0.5px solid var(--border2); }
+  .card-thumb span { font-family: var(--mono); font-size: 9px; color: var(--muted); max-width: 68px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* CHAT */
+  #chat-box { flex: 1; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; min-height: 440px; }
+  #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; scroll-behavior: smooth; }
+  #messages::-webkit-scrollbar { width: 3px; }
+  #messages::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .msg { display: flex; gap: 12px; animation: up 0.2s ease; }
+  @keyframes up { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .msg.user { flex-direction: row-reverse; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 0.5px solid var(--border2); }
+  .bot .avatar { background: var(--grad); box-shadow: 0 0 10px rgba(139,43,226,0.3); }
+  .user .avatar { background: var(--user-bg); font-size: 10px; font-family: var(--mono); color: #b090f0; }
+  .bubble { max-width: 78%; padding: 12px 16px; border-radius: var(--radius); font-size: 14px; line-height: 1.68; border: 0.5px solid var(--border); }
+  .bot .bubble { background: var(--surface2); border-radius: 4px 14px 14px 14px; }
+  .user .bubble { background: var(--user-bg); border-color: var(--user-border); border-radius: 14px 4px 14px 14px; color: #d0c4ff; }
+  .bubble strong { color: #c090f0; font-weight: 600; }
+  .bubble em { color: var(--muted); }
+  .bubble ul { padding-left: 18px; margin-top: 6px; }
+  .bubble li { margin-bottom: 5px; color: #c8c0e8; }
+  .bubble a { color: #b090f0; text-decoration: none; }
+  .bubble a:hover { text-decoration: underline; }
+  .typing-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: blink 1.3s infinite; margin: 0 2px; }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+  #quick-area { padding: 10px 16px 8px; border-top: 0.5px solid var(--border); display: flex; flex-wrap: wrap; gap: 6px; background: var(--surface); }
+  .q-btn { font-size: 11px; font-family: var(--mono); padding: 5px 12px; border: 0.5px solid var(--border2); border-radius: 20px; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .q-btn:hover { background: rgba(224,64,200,0.12); color: #e080d8; border-color: rgba(224,64,200,0.35); }
+  #input-area { padding: 12px 14px; border-top: 0.5px solid var(--border); display: flex; gap: 8px; align-items: flex-end; background: var(--surface); }
+  #user-input { flex: 1; resize: none; background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 14px; font-family: var(--sans); color: var(--text); outline: none; min-height: 40px; max-height: 100px; line-height: 1.5; transition: border-color 0.2s; }
+  #user-input:focus { border-color: #8b2be2; }
+  #user-input::placeholder { color: var(--muted); }
+  #send-btn { width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--grad); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: white; flex-shrink: 0; transition: all 0.15s; box-shadow: 0 2px 14px rgba(139,43,226,0.35); }
+  #send-btn:hover { background: var(--grad-h); transform: scale(1.05); }
+  /* Recurring cards list */
+  #recurring-list { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; }
+  #recurring-list::-webkit-scrollbar { width: 3px; }
+  #recurring-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+
+  /* Deck input */
+  #deck-input-area { width: 100%; min-height: 120px; max-height: 200px; background: var(--bg); border: 0.5px solid var(--border2); border-radius: var(--radius-sm); padding: 12px 14px; font-family: var(--mono); font-size: 12px; color: var(--text); outline: none; resize: vertical; line-height: 1.7; transition: border-color 0.2s; }
+  #deck-input-area:focus { border-color: #8b2be2; }
+  #deck-input-area::placeholder { color: var(--muted); }
+
+  #deck-count { font-family: var(--mono); font-size: 11px; margin-top: 6px; }
+  #deck-count.ok { color: var(--success); }
+  #deck-count.warn { color: #f59e0b; }
+  #deck-count.err { color: var(--red); }
+
+
+  footer { text-align: center; padding: 18px 0 0; font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  footer a { color: #b090f0; text-decoration: none; }
+
+  @media (max-width: 600px) {
+    #meta-strip { grid-template-columns: repeat(2, 1fr); }
+    .bubble { max-width: 90%; }
+    .header-text h1 { font-size: 12px; }
+    .tabs { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+<div id="wrapper">
+
+  <header>
+    <div class="logo">&#127924;</div>
+    <div class="header-text">
+      <h1>POKEMON TCG ASSISTANT</h1>
+      <p>Meta data &middot; Card search &middot; Last updated May 2026</p>
+    </div>
+    <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('chat')">Chat Assistant</button>
+    <button class="tab" onclick="switchTab('search')">Card Search</button>
+  </div>
+
+  <!-- ===== CHAT TAB ===== -->
+  <div id="tab-chat" class="tab-panel active">
+    <div class="section-label">current meta &middot; TEF-POR Standard format</div>
+    <div id="meta-strip">
+      <div class="meta-card" onclick="ask('dragapult')"><div class="mc-name">Dragapult ex</div><div class="mc-pct">35.27%</div><div class="mc-bar"><div class="mc-fill" style="width:100%"></div></div></div>
+      <div class="meta-card" onclick="ask('crustle')"><div class="mc-name">Crustle</div><div class="mc-pct">10.93%</div><div class="mc-bar"><div class="mc-fill" style="width:31%"></div></div></div>
+      <div class="meta-card" onclick="ask('mewtwo')"><div class="mc-name">Rocket's Mewtwo ex</div><div class="mc-pct">7.65%</div><div class="mc-bar"><div class="mc-fill" style="width:22%"></div></div></div>
+      <div class="meta-card" onclick="ask('ogerpon')"><div class="mc-name">Ogerpon Meganium</div><div class="mc-pct">6.27%</div><div class="mc-bar"><div class="mc-fill" style="width:18%"></div></div></div>
+      <div class="meta-card" onclick="ask('ragingbolt')"><div class="mc-name">Raging Bolt ex</div><div class="mc-pct">4.55%</div><div class="mc-bar"><div class="mc-fill" style="width:13%"></div></div></div>
+      <div class="meta-card" onclick="ask('garchomp')"><div class="mc-name">Garchomp ex</div><div class="mc-pct">5.06%</div><div class="mc-bar"><div class="mc-fill" style="width:14%"></div></div></div>
+    </div>
+
+    <div id="chat-box">
+      <div id="messages"></div>
+      <div id="quick-area">
+        <button class="q-btn" onclick="ask('topmeta')">top meta decks</button>
+        <button class="q-btn" onclick="ask('beatdragapult')">beat dragapult</button>
+        <button class="q-btn" onclick="ask('budget')">budget decks</button>
+        <button class="q-btn" onclick="ask('tournaments')">tournaments</button>
+        <button class="q-btn" onclick="ask('trainers')">best trainers</button>
+        <button class="q-btn" onclick="ask('beginner')">beginner tips</button>
+        <button class="q-btn" onclick="ask('deckbuilding')">deck building</button>
+        <button class="q-btn" onclick="ask('prizecards')">prize cards</button>
+      </div>
+      <div id="input-area">
+        <textarea id="user-input" placeholder="Ask me anything about Pokemon TCG..." rows="1"></textarea>
+        <button id="send-btn" onclick="send()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ===== SEARCH TAB ===== -->
+  <div id="tab-search" class="tab-panel">
+    <div id="search-box" style="margin-bottom:16px">
+      <span class="search-label">CARD SEARCH:</span>
+      <input id="card-q" type="text" placeholder="Type any card name..." />
+      <button class="s-btn" onclick="searchCards()">Search</button>
+    </div>
+    <div id="card-results">
+      <div id="cr-label">
+        <span id="cr-title">RESULTS</span>
+        <button id="cr-close" onclick="closeCards()">&#x2715;</button>
+      </div>
+    </div>
+    <div style="padding:20px;background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);font-size:13px;color:var(--muted);line-height:1.7">
+      Search any Pokemon, trainer, or energy card by name. Results come from the official Pokemon TCG API with card images. Click a card to ask the chatbot about it.
+    </div>
+  </div>
+
+  <footer>
+    Decklists from <a href="https://limitlesstcg.com" target="_blank">limitlesstcg.com</a> &middot;
+    Card images from <a href="https://pokemontcg.io" target="_blank">pokemontcg.io</a> &middot;
+    Not affiliated with Nintendo or Game Freak
+  </footer>
+</div>
+
+<script>
+// ================================================================
+//  TAB SWITCHING
+// ================================================================
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  const tabs = ['chat','search'];
+  document.querySelectorAll('.tab')[tabs.indexOf(name)]?.classList.add('active');
+  document.getElementById('tab-'+name)?.classList.add('active');
+}
+
+// ================================================================
+//  KNOWLEDGE BASE
+// ================================================================
+const KB = {
+  greeting: ["Hey trainer! I am your Pokemon TCG assistant.\n\nAsk me about:\n- **Meta decks** and how to play them\n- **Counters and matchups**\n- **Deck building tips**\n- **Tournament info**\n- **Card rules and basics**\n\nOr search any card above to see its image!"],
+
+  topmeta: `Here are the **top decks** in the current TEF-POR Standard format:\n\n- **Dragapult ex** — 35.27% meta share, by far the most dominant\n- **Crustle** — 10.93%, stall and control style\n- **Rocket's Mewtwo ex** — 7.65%, high damage Team Rocket theme\n- **Ogerpon Meganium** — 6.27%, grass energy acceleration\n- **Festival Lead** — 6.16%\n- **Cynthia's Garchomp ex** — 5.06%\n- **Raging Bolt ex** — 4.55%, electric powerhouse\n- **N's Zoroark ex** — 3.51%\n- **Mega Lucario ex** — 2.70%\n- **Alakazam Powerful Hand** — 2.59%\n\nDragapult ex is the deck to beat right now. Want details on any of these?`,
+
+  dragapult: `**Dragapult ex** is the most dominant deck at 35.27%!\n\n**How it works:**\n- Uses **Phantom Dive** to spread 50 damage to 2 benched Pokemon\n- **Dragapult ex** has 320 HP making it very hard to knock out\n- Pairs with **Dragapult** from Temporal Forces for extra spread\n\n**Key cards:**\n- Dragapult ex, Drakloak, Dreepy\n- Iono, Nest Ball, Ultra Ball\n- Boss's Orders\n\n**Why it wins:** Damage spread is nearly impossible to heal, and most decks cannot hit your bench.`,
+
+  beatdragapult: `**How to beat Dragapult ex:**\n\n- **Dusknoir** — moves damage counters back to their side\n- **Budew** — shuts off supporter cards, slowing setup\n- **Counter Catcher** — grab Dreepy or Drakloak before it evolves\n- **Bright Veil** stadium — prevents bench damage entirely\n\n**Tips:**\n- Keep your bench small (2-3 Pokemon max)\n- Knock out Dragapult ex before it uses Phantom Dive\n- Use Iono to disrupt their hand`,
+
+  crustle: `**Crustle** (Mysterious Rock Inn) is a stall and control deck at 10.93%.\n\n**How it works:**\n- **Mysterious Rock Inn** stadium protects Crustle from knockouts\n- Stalls by healing, switching, and denying resources\n- Tries to make the opponent deck out\n\n**Key cards:** Crustle, Mysterious Rock Inn, Eri, Counter Catcher, Rocky Helmet\n\n**How to beat it:** Play fast, knock out Crustle before the stadium is up.`,
+
+  mewtwo: `**Rocket's Mewtwo ex** is a high-damage Team Rocket deck at 7.65%.\n\n**How it works:**\n- Massive damage output with Team Rocket trainer synergies\n- Can hit for 200+ damage fairly quickly\n- Dark energy based\n\n**Key cards:** Rocket's Mewtwo ex, Rocket's Grunt, Dark energy, Boss's Orders`,
+
+  ogerpon: `**Ogerpon Meganium** is a grass energy acceleration deck at 6.27%.\n\n**How it works:**\n- **Meganium** attaches extra grass energy every turn\n- **Ogerpon ex** (Teal Mask) uses those energies for powerful attacks\n- Much faster energy setup than most decks\n\n**Key cards:** Ogerpon ex (Teal Mask), Meganium, Shaymin ex, Grass energy`,
+
+  ragingbolt: `**Raging Bolt ex** is a powerful lightning type deck at 4.55%.\n\n**How it works:**\n- **Raging Bolt ex** has 180 HP and hits extremely hard\n- Uses **Ogerpon ex** (Cornerstone Mask) for energy acceleration\n\n**Key cards:** Raging Bolt ex, Ogerpon ex (Cornerstone Mask), Lumineon V, Lightning energy\n\n**Weakness:** Slow to set up, weak to fighting type`,
+
+  garchomp: `**Cynthia's Garchomp ex** is a fighting/dragon deck at 5.06%.\n\n**How it works:**\n- Heavy hitter paired with **Cynthia's Guidance** supporter\n- Strong against electric type decks\n\n**Key cards:** Cynthia's Garchomp ex, Cynthia's Guidance, Fighting energy\n\n**Great against:** Raging Bolt ex`,
+
+  budget: `**Best budget decks in current Standard (TEF-POR):**\n\n- **Festival Lead (Dipplin)** — one of the cheapest competitive decks\n- **Ogerpon Meganium** — affordable grass deck\n- **N's Zoroark ex** — budget friendly and strong\n- **Mega Lucario ex** — fighting type, good vs electric\n\n**Tips:**\n- Buy singles not booster packs\n- Use Pokemon TCG Live (free app) to practice first\n- Trainer cards like Iono and Ultra Ball are often reprinted`,
+
+  tournaments: `**Recent tournaments:**\n\n- **Regional Los Angeles** — May 9, 2026 — 1849 players — Winner: Dragapult ex\n- **Regional Prague** — April 25, 2026 — 1370 players — 1st: Mateusz Laszkiewicz (Dragapult ex)\n- **Regional Orlando** — April 4, 2026 — 2745 players\n\n**Upcoming:**\n- Regional Campinas — May 16, 2026\n- Regional Utrecht — May 16, 2026\n- Regional Melbourne — May 23, 2026\n\nFull results at <a href="https://limitlesstcg.com" target="_blank">limitlesstcg.com</a>`,
+
+  trainers: `**Essential trainer cards:**\n\n- **Iono** — shuffle both hands, redraw equal to prizes. Devastating late game\n- **Boss's Orders** — bring up any benched Pokemon\n- **Ultra Ball** — discard 2, search any Pokemon\n- **Nest Ball** — search a basic for free\n- **Professor's Research** — draw 7 cards\n- **Counter Catcher** — free Boss effect when behind on prizes\n- **Lost Vacuum** — removes tools or stadiums\n\n**Most decks run 4 Iono and 2-3 Boss's Orders.**`,
+
+  beginner: `**Getting started:**\n\n- Each turn: draw a card, attach one energy, attack or pass\n- **Prize cards** — knock out opponent's Pokemon to take prizes. First to 6 wins!\n- Start with a starter deck to learn the rules\n- **Pokemon TCG Live** is free on PC and mobile for practice\n- Check the **Deck Builder** tab to see what real tournament players put in their decks\n\n**First deck recommendation:** Festival Lead or Ogerpon Meganium — both are budget friendly!`,
+
+  deckbuilding: `**Deck building basics — 60 cards total:**\n\n- **Pokemon** (12-18) — main attacker + evolution line + support\n- **Trainers** (30-36) — items, supporters, stadiums. The engine of the deck\n- **Energy** (8-14) — match your attacker's type\n\n**Rules:**\n- 4 copies max of any card (except basic energy)\n- Run 4 of cards you always want early\n- Always include draw (Iono, Research) and search (Ultra Ball, Nest Ball)\n\nCheck <a href="https://limitlesstcg.com" target="_blank">limitlesstcg.com</a> for top decklists to copy!`,
+
+  prizecards: `**Prize cards:**\n\n- Place 6 face-down at game start\n- Take 1 when you knock out an opponent's Pokemon (2 for Pokemon ex/V)\n- First to take all 6 wins!\n\n**Tips:**\n- Pokemon ex give 2 prizes when knocked out — be careful!\n- Single-prize attackers make opponents need more knockouts\n- **Iono** late game when opponent has 1-2 prizes is devastating`,
+
+  festival: `**Festival Lead** is a clever single-prize Standard deck at 6.16%.\n\n**How it works:**\n- **Dipplin** has Festival Lead ability — attacks **twice per turn** with Festival Grounds stadium active\n- **Thwackey's Bang Bang Drum** searches your deck for any card each turn\n- **Rabsca** shields your bench — hard counters Dragapult ex spread!\n- **Hydrapple ex** is the late game finisher\n\n**Why it wins:** Single prize attackers force opponents to take more knockouts. Near-unlimited card search.\n\n**Weakness:** Slow early setup`,
+
+  swiss: `**Swiss tournament format:**\n\n- Everyone plays all rounds (usually 6-9), no elimination\n- Paired against players with similar records each round\n- Win = 3 points, tie = 1, loss = 0\n- Top 8 or 16 after Swiss advance to single elimination\n- Each match is best of 3 with a 50 minute timer`,
+
+  energytypes: `**Energy types and weaknesses:**\n\n- Fire — strong attackers\n- Water — fast and consistent\n- Grass — healing and energy accel\n- Lightning — high damage (Raging Bolt)\n- Psychic — spread damage (Dragapult)\n- Fighting — strong vs electric (Garchomp)\n- Darkness — disruption (Mewtwo)\n- Metal — defensive\n\n**Weakness = 2x damage** from that type. Always check before building!`,
+
+  default: ["Try asking about a specific deck like **Dragapult ex** or a topic like **deck building**, **budget decks**, or **tournaments**. Try asking about the top meta decks, how to beat Dragapult, budget builds, or tournaments!", "I might not have that exact info. Try asking about the top meta decks, how to beat Dragapult, trainer cards, or beginner tips!", "Good question! Try rephrasing. I know about current meta decks, tournaments, trainer cards, deck building, and beginner tips."]
+};
+
+// ================================================================
+//  CHAT ENGINE
+// ================================================================
+function getResponse(input) {
+  const t = input.toLowerCase();
+  if (/^(hi|hey|hello|yo|sup|hiya|howdy|what.s up|helo)/.test(t)) return KB.greeting[0];
+  if (/top.*(deck|meta|tier)|best deck|meta deck|tier list|what.*play|strongest deck/.test(t)) return KB.topmeta;
+  if (/dragapult/.test(t) && !/beat|counter|against|stop|deal with/.test(t)) return KB.dragapult;
+  if (/(beat|counter|against|stop|deal with).*(dragapult)|(dragapult).*(beat|counter|weak|stop)/.test(t)) return KB.beatdragapult;
+  if (/crustle|rock inn|stall|control deck/.test(t)) return KB.crustle;
+  if (/mewtwo|rocket.*mewtwo|team rocket/.test(t)) return KB.mewtwo;
+  if (/ogerpon|meganium|teal mask/.test(t)) return KB.ogerpon;
+  if (/raging bolt/.test(t)) return KB.ragingbolt;
+  if (/garchomp|cynthia/.test(t)) return KB.garchomp;
+  if (/budget|cheap|afford|cost|price|money/.test(t)) return KB.budget;
+  if (/tournament|regional|upcoming|event|schedule|results|championship/.test(t)) return KB.tournaments;
+  if (/trainer|supporter|stadium|item card|iono|boss|ultra ball|nest ball|professor/.test(t)) return KB.trainers;
+  if (/beginner|new|start|learn|basics|how to play|first|noob/.test(t)) return KB.beginner;
+  if (/build|deck.*build|how many|60 card|decklist|make a deck/.test(t)) return KB.deckbuilding;
+  if (/prize card|prized|take.*prize|how.*win/.test(t)) return KB.prizecards;
+  if (/festival|dipplin|thwackey|hydrapple/.test(t)) return KB.festival;
+  if (/swiss|format|round|match point|top 8|elimination/.test(t)) return KB.swiss;
+  if (/energy type|fire energy|water energy|weakness|type matchup/.test(t)) return KB.energytypes;
+  if (/zoroark/.test(t)) return `**N's Zoroark ex** — 3.51% meta share.\n\n- Copies the opponent's last used attack for free\n- Very flexible and surprising\n- Dark energy based\n\n**Strengths:** Unpredictable, energy efficient\n**Weaknesses:** Relies on opponent having a good attack to copy`;
+  if (/lucario|mega lucario/.test(t)) return `**Mega Lucario ex** — 2.70% meta share.\n\n- Fighting type, massive damage\n- Great against Lightning type decks like Raging Bolt ex\n- Uses Korrina's Focus for energy acceleration\n\n**Good against:** Raging Bolt ex\n**Weak to:** Psychic types`;
+  if (/alakazam|powerful hand/.test(t)) return `**Alakazam Powerful Hand** — 2.59% meta share.\n\n- Attack damage = cards in hand x10\n- Pairs with draw supporters for a huge hand\n- Can hit 200+ damage with 20+ cards in hand\n\n**Tip:** Keep hand above 15 cards for max damage!`;
+  if (/rare candy/.test(t)) return `**Rare Candy** lets you evolve a Basic directly to Stage 2, skipping Stage 1.\n\n- Only works if the Basic was in play from a previous turn\n- Most Stage 2 decks run 3-4 copies\n- Example: Charmander turn 1, then Rare Candy to Charizard ex turn 2`;
+  if (/iono/.test(t)) return `**Iono** — both players shuffle hands and redraw equal to remaining prizes.\n\n- Early game: acts as a draw supporter\n- Late game with 1-2 prizes left: opponent draws 1-2 cards — devastating!\n- Almost every competitive deck runs **4 copies**\n\n**Tip:** Save for when opponent has 2 or fewer prizes!`;
+  if (/boss.*order|gust/.test(t)) return `**Boss's Orders** — bring up any benched Pokemon to the active spot.\n\n- Essential for taking prizes on weak benched Pokemon\n- Target unevolved basics before they evolve\n- Combine with a big attack for 2 prizes in one turn\n\nMost decks run **2-3 copies**.`;
+  const fallbacks = KB.default;
+  return fallbacks[Math.floor(Math.random() * fallbacks.length)];
+}
+
+function renderMsg(role, text, containerId) {
+  const cid = containerId || 'messages';
+  const c = document.getElementById(cid);
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + (role === 'user' ? 'user' : 'bot');
+  const av = document.createElement('div');
+  av.className = 'avatar';
+  av.textContent = role === 'user' ? 'YOU' : String.fromCodePoint(0x1F3B4);
+  const bub = document.createElement('div');
+  bub.className = 'bubble';
+  bub.innerHTML = formatText(text);
+  wrap.appendChild(av); wrap.appendChild(bub);
+  c.appendChild(wrap);
+  c.scrollTop = c.scrollHeight;
+}
+
+function formatText(t) {
+  return t
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g,'<em>$1</em>')
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, s => '<ul>'+s+'</ul>')
+    .replace(/\n{2,}/g,'<br><br>')
+    .replace(/\n/g,'<br>');
+}
+
+function showTyping() {
+  const c = document.getElementById('messages');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg bot'; wrap.id = 'typing-msg';
+  const av = document.createElement('div'); av.className = 'avatar';
+  av.textContent = String.fromCodePoint(0x1F3B4);
+  const bub = document.createElement('div'); bub.className = 'bubble';
+  bub.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
+  wrap.appendChild(av); wrap.appendChild(bub);
+  c.appendChild(wrap); c.scrollTop = c.scrollHeight;
+}
+
+function removeTyping() { const el = document.getElementById('typing-msg'); if (el) el.remove(); }
+
+function ask(key) {
+  const q = {
+    dragapult:'Tell me about the Dragapult ex deck', crustle:'Tell me about the Crustle deck',
+    mewtwo:"Tell me about Rocket's Mewtwo ex", ogerpon:'Tell me about Ogerpon Meganium',
+    ragingbolt:'Tell me about Raging Bolt ex', garchomp:"Tell me about Cynthia's Garchomp ex",
+    topmeta:'What are the top meta decks right now?', beatdragapult:'How do I beat Dragapult ex?',
+    budget:'What are the best budget decks?', tournaments:'What tournaments are coming up?',
+    trainers:'What are the best trainer cards?', beginner:'I am a beginner, how do I start?',
+    deckbuilding:'How do I build a competitive deck?', prizecards:'How do prize cards work?',
+  }[key] || key;
+  typeAndSend(q);
+}
+
+function typeAndSend(text) { document.getElementById('user-input').value = text; send(); }
+
+function send() {
+  const inp = document.getElementById('user-input');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = ''; inp.style.height = 'auto';
+  renderMsg('user', text);
+  showTyping();
+  setTimeout(() => { removeTyping(); renderMsg('bot', getResponse(text)); }, 600 + Math.random() * 400);
+}
+
+const inp = document.getElementById('user-input');
+inp.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+inp.addEventListener('input', () => { inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,100)+'px'; });
+
+
+// ================================================================
+//  CARD SEARCH
+// ================================================================
+async function searchCards() {
+  const q = document.getElementById('card-q').value.trim();
+  if (!q) return;
+  const resultsDiv = document.getElementById('card-results');
+  const titleEl = document.getElementById('cr-title');
+  resultsDiv.querySelectorAll('.card-thumb').forEach(e => e.remove());
+  titleEl.textContent = 'Searching...';
+  resultsDiv.className = 'show';
+  try {
+    const res = await fetch(`https://api.pokemontcg.io/v2/cards?q=name:"${encodeURIComponent(q)}"&pageSize=10&orderBy=-set.releaseDate`);
+    const data = await res.json();
+    if (!data.data || data.data.length === 0) { titleEl.textContent = `No results for "${q}"`; return; }
+    titleEl.textContent = `${data.data.length} RESULT${data.data.length>1?'S':''} FOR "${q.toUpperCase()}"`;
+    data.data.forEach(card => {
+      const thumb = document.createElement('div');
+      thumb.className = 'card-thumb';
+      thumb.onclick = () => { typeAndSend(`What is ${card.name} from ${card.set?.name||'unknown'} used for in competitive play?`); };
+      const img = document.createElement('img');
+      img.src = card.images?.small || ''; img.alt = card.name; img.loading = 'lazy';
+      const label = document.createElement('span');
+      label.textContent = card.set?.ptcgoCode || card.set?.name || '';
+      thumb.appendChild(img); thumb.appendChild(label);
+      resultsDiv.appendChild(thumb);
+    });
+  } catch(e) { titleEl.textContent = 'Could not load — check your connection'; }
+}
+
+function closeCards() { document.getElementById('card-results').className = ''; }
+document.getElementById('card-q').addEventListener('keydown', e => { if (e.key==='Enter') searchCards(); });
+
+// Boot
+renderMsg('bot', KB.greeting[0]);
+</script>
+</body>
+</html>
